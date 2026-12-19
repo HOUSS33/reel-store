@@ -97,6 +97,24 @@ def _cookie_file() -> str | None:
     return None
 
 
+class _YtdlpLogger:
+    """Route yt-dlp messages into our logs (warnings explain most download failures)."""
+
+    def debug(self, msg: str) -> None:
+        if msg.startswith("[debug] "):
+            return
+        log.info("yt-dlp: %s", msg)
+
+    def info(self, msg: str) -> None:
+        log.info("yt-dlp: %s", msg)
+
+    def warning(self, msg: str) -> None:
+        log.warning("yt-dlp: %s", msg)
+
+    def error(self, msg: str) -> None:
+        log.error("yt-dlp: %s", msg)
+
+
 def download(job_id: int, url: str) -> tuple[Path, dict]:
     from yt_dlp import YoutubeDL
 
@@ -104,12 +122,15 @@ def download(job_id: int, url: str) -> tuple[Path, dict]:
     out_dir.mkdir(parents=True, exist_ok=True)
     opts = {
         "outtmpl": str(out_dir / "source.%(ext)s"),
-        "format": "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
+        # Any container is fine: FFmpeg re-encodes to H.264/AAC afterwards.
+        "format": "bv*+ba/b",
+        "format_sort": ["res:1920", "ext:mp4:m4a"],
         "merge_output_format": "mp4",
         "noplaylist": True,
         "quiet": True,
-        "no_warnings": True,
+        "noprogress": True,
         "retries": 3,
+        "logger": _YtdlpLogger(),
     }
     ff = shutil.which(settings.FFMPEG_BIN) or settings.FFMPEG_BIN
     if Path(ff).exists():
@@ -118,8 +139,19 @@ def download(job_id: int, url: str) -> tuple[Path, dict]:
     if cookies:
         opts["cookiefile"] = cookies
 
-    with YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=True)
+    from yt_dlp.utils import DownloadError
+
+    try:
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+    except DownloadError as e:
+        if "Requested format is not available" not in str(e):
+            raise
+        log.warning("format selection failed, retrying with yt-dlp defaults")
+        opts.pop("format", None)
+        opts.pop("format_sort", None)
+        with YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=True)
     if info and info.get("entries"):
         info = info["entries"][0]
 
