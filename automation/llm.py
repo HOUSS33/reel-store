@@ -201,7 +201,8 @@ def _call_openai(prompt: str) -> dict:
         if r.status_code == 400:  # some compatible servers reject response_format
             body.pop("response_format")
             r = c.post(url, headers=headers, json=body)
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise RuntimeError(f"HTTP {r.status_code} from {url}: {r.text[:400]}")
         return _extract_json(r.json()["choices"][0]["message"]["content"])
 
 
@@ -241,6 +242,31 @@ def provider_order() -> list[str]:
         order.append("openai")
     order.append("ollama")
     return order
+
+
+def self_check() -> None:
+    """Log what the OpenAI-compatible endpoint says at startup (models + a tiny call)."""
+    if not settings.OPENAI_API_KEY or settings.LLM_PROVIDER not in ("auto", "openai"):
+        return
+    headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}
+    try:
+        with httpx.Client(timeout=20) as c:
+            r = c.get(f"{settings.OPENAI_BASE_URL}/models", headers=headers)
+            if r.status_code == 200:
+                ids = sorted(m.get("id", "") for m in r.json().get("data", []))
+                ok = settings.OPENAI_MODEL in ids
+                log.info("LLM self-check: %d models available; configured model %r %s. Models: %s",
+                         len(ids), settings.OPENAI_MODEL, "FOUND" if ok else "NOT FOUND", ", ".join(ids))
+            else:
+                log.warning("LLM self-check: GET /models -> HTTP %s: %s", r.status_code, r.text[:300])
+            r = c.post(f"{settings.OPENAI_BASE_URL}/chat/completions", headers=headers, json={
+                "model": settings.OPENAI_MODEL,
+                "messages": [{"role": "user", "content": "Reply with the JSON {\"ok\": true}"}],
+                "max_tokens": 20,
+            })
+            log.info("LLM self-check: chat/completions -> HTTP %s: %s", r.status_code, r.text[:300])
+    except Exception as e:
+        log.warning("LLM self-check failed: %s", e)
 
 
 def active_providers() -> list[str]:

@@ -39,6 +39,9 @@ async def lifespan(_: FastAPI):
     if settings.ADMIN_TOKEN == "change-me":
         log.warning("ADMIN_TOKEN is the default 'change-me'. Set a real one before deploying.")
     scheduler.start()
+    import threading
+
+    threading.Thread(target=llm.self_check, daemon=True).start()
     yield
     scheduler.shutdown()
 
