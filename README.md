@@ -137,6 +137,7 @@ git push -u origin main
    | `OPENAI_BASE_URL` / `OPENAI_MODEL` | if not OpenAI (e.g. Groq or OpenRouter) |
    | `YT_TOKEN_JSON` | output of `python youtube_client.py --print-token` (run locally after `--auth`) |
    | `YTDLP_COOKIES_B64` | see "Downloads on Railway" below |
+| `YTDLP_PROXY` | optional residential proxy, see below |
 
    Ollama isn't practical on Railway (it would need several GB of RAM), so use an API provider there, or leave it on the fallback.
 
@@ -165,6 +166,13 @@ If you change `NEXT_PUBLIC_API_URL` later, redeploy `web` so it rebuilds.
 Put the web URL (or your custom domain) in your YouTube channel bio.
 
 ### Downloads on Railway (important)
+
+YouTube blocks downloads from datacenter IPs (Railway included), and cookies alone stop working after a while. Three ways around it, best first:
+
+1. **Upload the file** in Admin > Queue > "Upload file". No download step, nothing to maintain.
+2. **Residential proxy**: set `YTDLP_PROXY=http://user:pass@host:port` (or `socks5://...`) on `automation`. Downloads then come from a home IP, which is what online downloader sites do. Shorts are small, so a pay-as-you-go plan of a few GB lasts a long time.
+3. **Cookies** (below): free, but they expire and need re-exporting.
+
 
 YouTube and Instagram often block anonymous downloads from datacenter IPs ("Sign in to confirm you're not a bot"). Downloads that work on your PC can fail on Railway. The fix is to give yt-dlp cookies from a logged-in browser session:
 
@@ -218,6 +226,7 @@ Admin endpoints need the header `X-Admin-Token: <ADMIN_TOKEN>`.
 | GET | `/api/categories` | - | Active categories |
 | POST | `/api/orders` | - | Place an order (prices recomputed server-side) |
 | POST | `/api/jobs` | admin | `{url, price?, category?, custom_notes?}` |
+| POST | `/api/jobs/upload` | admin | multipart: `file`, `price?`, `category?`, `custom_notes?` |
 | GET | `/api/jobs` | admin | Queue |
 | PATCH | `/api/jobs/{id}` | admin | Edit title, description, tags |
 | POST | `/api/jobs/{id}/approve` | admin | |

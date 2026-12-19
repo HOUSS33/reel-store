@@ -33,6 +33,14 @@ export async function adminFetch<T = unknown>(path: string, init: RequestInit = 
   return (await res.json()) as T;
 }
 
+/** Multipart upload (no JSON content-type, the browser sets the boundary). */
+export async function adminUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { method: "POST", headers: { "X-Admin-Token": getToken() }, body: form });
+  if (res.status === 401) throw new AuthError("Invalid admin token");
+  if (!res.ok) throw new Error(await apiError(res));
+  return (await res.json()) as T;
+}
+
 export type JobStatus =
   | "QUEUED_INGEST"
   | "PENDING_APPROVAL"

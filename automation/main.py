@@ -3,11 +3,12 @@ import json
 import logging
 import secrets
 import shutil
+from pathlib import Path
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -208,6 +209,62 @@ def create_job(body: JobIn, db: Session = Depends(get_db)):
     )
     job.add_log("Job created")
     db.add(job)
+    db.commit()
+    enqueue_job(job.id)
+    return job.to_dict()
+
+
+ALLOWED_UPLOAD_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
+
+
+@app.post("/api/jobs/upload", status_code=201, dependencies=[Admin])
+def create_job_from_upload(
+    file: UploadFile = File(...),
+    price: float | None = Form(default=None),
+    category: str | None = Form(default=None),
+    custom_notes: str = Form(default=""),
+    db: Session = Depends(get_db),
+):
+    """Same pipeline as POST /api/jobs, but with a video file instead of a URL (no download step)."""
+    name = file.filename or "upload.mp4"
+    ext = Path(name).suffix.lower()
+    if ext not in ALLOWED_UPLOAD_EXTS:
+        raise HTTPException(400, f"Unsupported file type {ext or '(none)'}; use mp4, mov, webm or mkv")
+    if price is not None and not (0 < price <= 100000):
+        raise HTTPException(400, "Invalid price")
+
+    job = Job(source_url=f"upload://{name}"[:500], status=JobStatus.QUEUED_INGEST, input_json="{}")
+    job.add_log(f"Job created from uploaded file {name}")
+    db.add(job)
+    db.commit()
+
+    out_dir = settings.DOWNLOADS_DIR / str(job.id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dest = out_dir / f"source{ext}"
+    limit = settings.MAX_UPLOAD_MB * 1024 * 1024
+    written = 0
+    try:
+        with dest.open("wb") as f:
+            while chunk := file.file.read(1024 * 1024):
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(413, f"File is larger than {settings.MAX_UPLOAD_MB} MB")
+                f.write(chunk)
+    except HTTPException:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        db.delete(job)
+        db.commit()
+        raise
+    if written == 0:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        db.delete(job)
+        db.commit()
+        raise HTTPException(400, "Empty file")
+
+    job.input_json = json.dumps({
+        "price": price, "category": (category or "").strip() or None, "custom_notes": custom_notes,
+        "uploaded": True, "upload_path": str(dest), "original_filename": name,
+    })
     db.commit()
     enqueue_job(job.id)
     return job.to_dict()

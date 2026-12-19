@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { adminFetch, AuthError, fmtInTz, toLocalInput, type Job, type JobStatus } from "@/lib/admin";
+import { adminFetch, adminUpload, AuthError, fmtInTz, toLocalInput, type Job, type JobStatus } from "@/lib/admin";
 import { formatPrice, mediaUrl } from "@/lib/api";
 
 const STATUS_STYLE: Record<JobStatus, string> = {
@@ -25,6 +25,9 @@ const LABEL: Record<JobStatus, string> = {
 export default function QueueTab({ tz, onAuthLost }: { tz: string; onAuthLost: () => void }) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [form, setForm] = useState({ url: "", price: "", category: "", custom_notes: "" });
+  const [mode, setMode] = useState<"url" | "file">("url");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -50,15 +53,27 @@ export default function QueueTab({ tz, onAuthLost }: { tz: string; onAuthLost: (
     setBusy(true);
     setMsg(null);
     try {
-      await adminFetch("/api/jobs", {
-        method: "POST",
-        body: JSON.stringify({
-          url: form.url.trim(),
-          price: form.price ? Number(form.price) : null,
-          category: form.category.trim() || null,
-          custom_notes: form.custom_notes,
-        }),
-      });
+      if (mode === "file") {
+        if (!file) throw new Error("Choose a video file first");
+        const fd = new FormData();
+        fd.append("file", file);
+        if (form.price) fd.append("price", form.price);
+        if (form.category.trim()) fd.append("category", form.category.trim());
+        fd.append("custom_notes", form.custom_notes);
+        await adminUpload("/api/jobs/upload", fd);
+        setFile(null);
+        setFileKey((k) => k + 1);
+      } else {
+        await adminFetch("/api/jobs", {
+          method: "POST",
+          body: JSON.stringify({
+            url: form.url.trim(),
+            price: form.price ? Number(form.price) : null,
+            category: form.category.trim() || null,
+            custom_notes: form.custom_notes,
+          }),
+        });
+      }
       setForm({ url: "", price: "", category: "", custom_notes: "" });
       setMsg({ kind: "ok", text: "Queued. Processing usually takes under a minute." });
       load();
@@ -99,8 +114,30 @@ export default function QueueTab({ tz, onAuthLost }: { tz: string; onAuthLost: (
     <div className="space-y-6">
       <form onSubmit={submit} className="card grid gap-3 p-5 md:grid-cols-[2fr_110px_150px_1.5fr_auto] md:items-end">
         <div>
-          <label className="label">Reel / Short URL</label>
-          <input required className="input" placeholder="https://youtube.com/shorts/..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+          <div className="mb-1.5 flex items-center gap-3">
+            {(["url", "file"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={`text-xs font-medium uppercase tracking-wide ${mode === m ? "text-ink" : "text-ink-faint hover:text-ink-muted"}`}
+              >
+                {m === "url" ? "Paste URL" : "Upload file"}
+              </button>
+            ))}
+          </div>
+          {mode === "url" ? (
+            <input required className="input" placeholder="https://youtube.com/shorts/..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+          ) : (
+            <input
+              key={fileKey}
+              required
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv,.m4v"
+              className="input py-2 file:mr-3 file:rounded-md file:border-0 file:bg-paper file:px-3 file:py-1 file:text-sm"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          )}
         </div>
         <div>
           <label className="label">Price</label>
@@ -114,7 +151,7 @@ export default function QueueTab({ tz, onAuthLost }: { tz: string; onAuthLost: (
           <label className="label">Notes for the copy</label>
           <input className="input" placeholder="optional" value={form.custom_notes} onChange={(e) => setForm({ ...form, custom_notes: e.target.value })} />
         </div>
-        <button disabled={busy} className="btn-primary">{busy ? "Adding..." : "Enqueue"}</button>
+        <button disabled={busy} className="btn-primary">{busy ? (mode === "file" ? "Uploading..." : "Adding...") : "Enqueue"}</button>
       </form>
 
       {msg && (

@@ -78,6 +78,10 @@ class Settings:
     # YouTube/Instagram block anonymous datacenter traffic.
     YTDLP_COOKIES_FILE = os.getenv("YTDLP_COOKIES_FILE", "")
     YTDLP_COOKIES_B64 = os.getenv("YTDLP_COOKIES_B64", "")
+    # Route downloads through a (residential) proxy, e.g. http://user:pass@host:port
+    # or socks5://user:pass@host:port. Fixes YouTube's datacenter-IP bot check.
+    YTDLP_PROXY = os.getenv("YTDLP_PROXY", "")
+    MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "300"))
 
     # LLM
     LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto").lower()  # auto | ollama | openai | none

@@ -138,6 +138,8 @@ def download(job_id: int, url: str) -> tuple[Path, dict]:
     cookies = _cookie_file()
     if cookies:
         opts["cookiefile"] = cookies
+    if settings.YTDLP_PROXY:
+        opts["proxy"] = settings.YTDLP_PROXY
 
     from yt_dlp.utils import DownloadError
 
@@ -328,9 +330,17 @@ def run_job(job_id: int) -> None:
     category_hint = params.get("category") or None
     notes = params.get("custom_notes") or ""
 
-    # 1. download
-    raw, meta = download(job_id, url)
-    _update(job_id, raw_video_path=str(raw), _log=f"Downloaded: {raw.name} ({raw.stat().st_size // 1024} KB)")
+    # 1. download (skipped for uploaded files)
+    if params.get("uploaded"):
+        raw = Path(params["upload_path"])
+        if not raw.exists() or raw.stat().st_size == 0:
+            raise RuntimeError("Uploaded file is missing on disk; upload it again")
+        stem = Path(params.get("original_filename") or raw.name).stem
+        meta = {"title": stem, "description": notes, "tags": [], "webpage_url": None}
+        _update(job_id, raw_video_path=str(raw), _log=f"Using uploaded file: {raw.name} ({raw.stat().st_size // 1024} KB)")
+    else:
+        raw, meta = download(job_id, url)
+        _update(job_id, raw_video_path=str(raw), _log=f"Downloaded: {raw.name} ({raw.stat().st_size // 1024} KB)")
 
     # 2-3. ffmpeg
     info = probe(raw)
