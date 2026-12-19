@@ -189,6 +189,14 @@ Keep yt-dlp current: redeploy from time to time so the image picks up the latest
 
 ---
 
+## Business details and policies
+
+The store has Refund & Returns, Shipping & Delivery, Privacy Policy, Terms of Service and Contact Us pages, linked from the footer on every page. The footer also shows the company's legal name, number and registered office.
+
+All the details come from `NEXT_PUBLIC_*` variables on the `web` service (see `web/.env.local.example`): legal name, company number, registered office, contact email, return window, delivery times and so on. Anything unset shows a `[bracketed placeholder]`. Because these are baked in at build time, redeploy `web` after changing them.
+
+The policy text is a solid UK-oriented starting point (Consumer Contracts Regulations, Consumer Rights Act, UK GDPR), not legal advice. Read it once and adjust anything that doesn't match how you actually operate.
+
 ## Posting rules
 
 Edit them in Admin > Rules, or seed them in `automation/rules.json` (used on first start; after that the DB copy wins).

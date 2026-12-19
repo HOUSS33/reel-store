@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AddToCart from "@/components/AddToCart";
 import { formatPrice, getProduct, isRealYoutubeId, mediaUrl } from "@/lib/api";
+import { company } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,7 @@ export default async function ProductPage({ params }: Props) {
               <div className="mx-auto aspect-[9/16] max-h-[520px] overflow-hidden rounded-xl bg-black">
                 {isRealYoutubeId(p.youtube_video_id) ? (
                   <iframe
-                    src={`https://www.youtube.com/embed/${p.youtube_video_id}`}
+                    src={`https://www.youtube-nocookie.com/embed/${p.youtube_video_id}`}
                     title={p.name}
                     className="h-full w-full"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -64,9 +65,14 @@ export default async function ProductPage({ params }: Props) {
             <AddToCart product={p} />
           </div>
           <ul className="mt-8 space-y-2 border-t border-line pt-6 text-sm text-ink-muted">
-            <li>Cash on delivery</li>
-            <li>Delivery in 2 to 5 business days</li>
-            <li>We confirm every order by phone</li>
+            <li>Delivery in {company.deliveryTime}, {company.shippingCost}</li>
+            <li>
+              {company.returnDays}-day returns.{" "}
+              <Link href="/refund-policy" className="underline underline-offset-2 hover:text-ink">Refund policy</Link>
+            </li>
+            <li>
+              Questions? <a href={`mailto:${company.email}`} className="underline underline-offset-2 hover:text-ink">{company.email}</a>
+            </li>
           </ul>
         </div>
       </div>

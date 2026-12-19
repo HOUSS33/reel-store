@@ -51,10 +51,23 @@ def session_scope():
         db.close()
 
 
+# Columns added after the first release: (table, column, SQL type). create_all()
+# only creates missing tables, so existing databases get these via ALTER TABLE.
+_ADDED_COLUMNS = [
+    ("orders", "email", "VARCHAR(200)"),
+]
+
+
 def init_db():
     import models  # noqa: F401  (registers tables)
+    from sqlalchemy import text
 
     Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        for table, col, typ in _ADDED_COLUMNS:
+            cols = {r[1] for r in conn.execute(text(f"PRAGMA table_info({table})"))}
+            if col not in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {typ}"))
 
 
 def utcnow() -> datetime:

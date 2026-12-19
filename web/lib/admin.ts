@@ -73,6 +73,7 @@ export type Job = {
 export type Order = {
   id: number;
   customer_name: string;
+  email: string | null;
   phone: string;
   address: string;
   city: string;

@@ -66,6 +66,7 @@ export default function OrdersTab({ tz }: { tz: string }) {
                 </td>
                 <td className="px-4 py-3">
                   <p>{o.customer_name}</p>
+                  {o.email && <a href={`mailto:${o.email}`} className="block text-xs text-ink-muted hover:underline">{o.email}</a>}
                   <a href={`tel:${o.phone}`} className="text-xs text-ink-muted hover:underline">{o.phone}</a>
                   <p className="text-xs text-ink-muted">{o.address}, {o.city}</p>
                 </td>

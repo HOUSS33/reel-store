@@ -121,6 +121,7 @@ class Order(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     customer_name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str | None] = mapped_column(String(200), nullable=True)
     phone: Mapped[str] = mapped_column(String(40))
     address: Mapped[str] = mapped_column(String(300))
     city: Mapped[str] = mapped_column(String(100))
@@ -134,6 +135,7 @@ class Order(Base):
         return {
             "id": self.id,
             "customer_name": self.customer_name,
+            "email": self.email,
             "phone": self.phone,
             "address": self.address,
             "city": self.city,

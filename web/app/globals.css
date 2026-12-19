@@ -15,3 +15,13 @@ body { -webkit-font-smoothing: antialiased; }
   .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-muted; }
   .card { @apply rounded-2xl border border-line bg-white; }
 }
+
+@layer components {
+  .legal h2 { @apply mt-9 mb-3 text-lg font-semibold tracking-tight text-ink; }
+  .legal p { @apply mb-4 text-[15px] leading-relaxed text-ink-soft; }
+  .legal ul { @apply mb-4 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-ink-soft; }
+  .legal ol { @apply mb-4 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed text-ink-soft; }
+  .legal a { @apply underline underline-offset-2 hover:text-ink; }
+  .legal strong { @apply font-semibold text-ink; }
+  .legal .not-prose p { @apply mb-0; }
+}

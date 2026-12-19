@@ -110,6 +110,7 @@ class OrderItemIn(BaseModel):
 
 class OrderIn(BaseModel):
     customer_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     phone: str = Field(min_length=6, max_length=40)
     address: str = Field(min_length=4, max_length=300)
     city: str = Field(min_length=2, max_length=100)
@@ -175,7 +176,7 @@ def create_order(body: OrderIn, db: Session = Depends(get_db)):
         items.append({"product_id": p.id, "name": p.name, "slug": p.slug,
                       "unit_price": round(p.price, 2), "quantity": it.quantity, "line_total": line})
     order = Order(
-        customer_name=body.customer_name.strip(), phone=body.phone.strip(),
+        customer_name=body.customer_name.strip(), email=body.email.strip().lower(), phone=body.phone.strip(),
         address=body.address.strip(), city=body.city.strip(),
         items_json=json.dumps(items, ensure_ascii=False), total_amount=round(total, 2),
         payment_method=body.payment_method, status="NEW",

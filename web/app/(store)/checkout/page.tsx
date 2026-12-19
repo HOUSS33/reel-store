@@ -5,11 +5,12 @@ import { useState } from "react";
 import { API_URL, apiError, formatPrice, mediaUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 
-type Done = { id: number; total_amount: number };
+type Done = { id: number; total_amount: number; email: string | null };
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
-  const [form, setForm] = useState({ customer_name: "", phone: "", address: "", city: "", payment_method: "COD" });
+  const [form, setForm] = useState({ customer_name: "", email: "", phone: "", address: "", city: "", payment_method: "COD" });
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<Done | null>(null);
@@ -44,7 +45,7 @@ export default function CheckoutPage() {
         </div>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">Order received</h1>
         <p className="mt-3 text-sm text-ink-muted">
-          Order #{done.id}, total {formatPrice(done.total_amount)}. We will call you to confirm delivery.
+          Order #{done.id}, total {formatPrice(done.total_amount)}. We will contact you to confirm, and email tracking details{done.email ? ` to ${done.email}` : ""} when it ships.
         </p>
         <Link href="/" className="btn-ghost mt-8">Continue shopping</Link>
       </div>
@@ -64,9 +65,10 @@ export default function CheckoutPage() {
     <div className="grid gap-12 pt-10 md:grid-cols-[1fr_380px]">
       <form onSubmit={submit} className="space-y-5">
         <h1 className="text-2xl font-semibold tracking-tight">Checkout</h1>
+        <div><label className="label">Full name</label><input required minLength={2} autoComplete="name" className="input" value={form.customer_name} onChange={set("customer_name")} /></div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label">Full name</label><input required minLength={2} className="input" value={form.customer_name} onChange={set("customer_name")} /></div>
-          <div><label className="label">Phone</label><input required minLength={6} type="tel" className="input" value={form.phone} onChange={set("phone")} /></div>
+          <div><label className="label">Email</label><input required type="email" autoComplete="email" className="input" value={form.email} onChange={set("email")} /></div>
+          <div><label className="label">Phone</label><input required minLength={6} type="tel" autoComplete="tel" className="input" value={form.phone} onChange={set("phone")} /></div>
         </div>
         <div><label className="label">Address</label><input required minLength={4} className="input" value={form.address} onChange={set("address")} /></div>
         <div><label className="label">City</label><input required minLength={2} className="input" value={form.city} onChange={set("city")} /></div>
@@ -85,8 +87,16 @@ export default function CheckoutPage() {
             ))}
           </div>
         </fieldset>
+        <label className="flex cursor-pointer items-start gap-3 text-sm text-ink-soft">
+          <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-black" />
+          <span>
+            I agree to the <Link href="/terms" className="underline" target="_blank">Terms of Service</Link> and have read the{" "}
+            <Link href="/refund-policy" className="underline" target="_blank">Refund Policy</Link> and{" "}
+            <Link href="/privacy-policy" className="underline" target="_blank">Privacy Policy</Link>.
+          </span>
+        </label>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <button disabled={busy} className="btn-primary w-full py-3">{busy ? "Placing order..." : `Place order, ${formatPrice(subtotal)}`}</button>
+        <button disabled={busy || !agreed} className="btn-primary w-full py-3">{busy ? "Placing order..." : `Place order, ${formatPrice(subtotal)}`}</button>
       </form>
 
       <aside className="card h-fit p-5">
