@@ -1,5 +1,6 @@
 """Ingestion pipeline: download -> thumbnail -> badge/encode -> LLM -> product -> schedule."""
 import base64
+import hashlib
 import json
 import logging
 import re
@@ -84,8 +85,14 @@ def _cookie_file() -> str | None:
         return settings.YTDLP_COOKIES_FILE
     if settings.YTDLP_COOKIES_B64:
         p = settings.SECRETS_DIR / "cookies.txt"
-        if not p.exists():
-            p.write_bytes(base64.b64decode(settings.YTDLP_COOKIES_B64))
+        marker = settings.SECRETS_DIR / "cookies.src.sha256"
+        digest = hashlib.sha256(settings.YTDLP_COOKIES_B64.encode()).hexdigest()
+        # Rewrite when the env value changes (new export), otherwise keep the
+        # copy yt-dlp has refreshed in place.
+        if not p.exists() or not marker.exists() or marker.read_text().strip() != digest:
+            raw = base64.b64decode(settings.YTDLP_COOKIES_B64)
+            p.write_bytes(raw.replace(b"\r\n", b"\n"))
+            marker.write_text(digest)
         return str(p)
     return None
 
