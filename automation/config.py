@@ -70,6 +70,10 @@ class Settings:
     # Distance of the badge from the bottom edge, as a fraction of video height.
     # Shorts UI covers roughly the bottom 20%, so 0.22 keeps the badge visible.
     BADGE_BOTTOM_OFFSET = float(os.getenv("BADGE_BOTTOM_OFFSET", "0.22"))
+    # The badge fades in for the last N seconds of the YouTube video only.
+    # On very short clips it never covers more than the second half. 0 = whole video.
+    BADGE_SHOW_LAST_SECONDS = float(os.getenv("BADGE_SHOW_LAST_SECONDS", "4"))
+    BADGE_FADE_SECONDS = float(os.getenv("BADGE_FADE_SECONDS", "0.5"))
     # yt-dlp cookies (Netscape cookies.txt). Needed on cloud hosts where
     # YouTube/Instagram block anonymous datacenter traffic.
     YTDLP_COOKIES_FILE = os.getenv("YTDLP_COOKIES_FILE", "")

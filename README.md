@@ -237,6 +237,7 @@ Media is served by the backend at `/media/{job_id}_thumb.jpg` and `/processed/{j
 
 ## Notes
 
+- The "Shop link in channel bio" badge is only on the YouTube upload, and only fades in for the last few seconds (`BADGE_SHOW_LAST_SECONDS`, default 4; it never covers more than the second half of a short clip). The website plays a clean copy.
 - Ingest runs one job at a time, which keeps RAM predictable on an 8 GB machine or a small Railway plan. Jobs interrupted by a restart resume automatically.
 - The "Card (demo)" checkout option collects no card data. It only tags the order.
 - `upload_metrics` gets a row per publish (weekday, hour, category). Fill in `views_24h` and `clicks` later to tune your windows from data.

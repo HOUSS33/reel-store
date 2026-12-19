@@ -233,21 +233,33 @@ def web_video_path(job_id: int) -> Path:
     return settings.PROCESSED_DIR / f"{job_id}_web.mp4"
 
 
-def process_video(src: Path, job_id: int, width: int) -> tuple[Path, Path]:
+def badge_start(duration: float) -> float:
+    """Second at which the badge appears on the YouTube version."""
+    last = settings.BADGE_SHOW_LAST_SECONDS
+    if last <= 0 or duration <= 0:
+        return 0.0
+    return round(max(duration - last, duration / 2), 2)
+
+
+def process_video(src: Path, job_id: int, width: int, duration: float = 0.0) -> tuple[Path, Path]:
     """One decode, two encodes: badged MP4 for YouTube, clean MP4 for the website."""
     badge = settings.DOWNLOADS_DIR / str(job_id) / "badge.png"
     render_badge(settings.BADGE_TEXT, width, badge)
     yt_out = settings.PROCESSED_DIR / f"{job_id}_final.mp4"
     web_out = web_video_path(job_id)
     off = settings.BADGE_BOTTOM_OFFSET
+    start = badge_start(duration)
+    fade = f",fade=t=in:st={start}:d={settings.BADGE_FADE_SECONDS}:alpha=1" if start > 0 else ""
+    enable = f":enable='gte(t,{start})'" if start > 0 else ""
     flt = (
         "[0:v]split=2[base][clean];"
-        f"[base][1:v]overlay=x=(main_w-overlay_w)/2:y=main_h-overlay_h-main_h*{off}:format=auto,"
-        "format=yuv420p[yt];"
+        f"[1:v]format=rgba{fade}[bd];"
+        f"[base][bd]overlay=x=(main_w-overlay_w)/2:y=main_h-overlay_h-main_h*{off}"
+        f":format=auto:shortest=1{enable},format=yuv420p[yt];"
         "[clean]format=yuv420p[web]"
     )
     _run([
-        settings.FFMPEG_BIN, "-y", "-i", str(src), "-i", str(badge),
+        settings.FFMPEG_BIN, "-y", "-i", str(src), "-loop", "1", "-i", str(badge),
         "-filter_complex", flt,
         "-map", "[yt]", "-map", "0:a?", *ENC_ARGS, str(yt_out),
         "-map", "[web]", "-map", "0:a?", *ENC_ARGS, str(web_out),
@@ -324,9 +336,10 @@ def run_job(job_id: int) -> None:
     info = probe(raw)
     thumb = extract_thumbnail(raw, job_id, info["duration"])
     _update(job_id, thumb_path=str(thumb), _log="Thumbnail extracted")
-    final, web = process_video(raw, job_id, info["width"])
+    final, web = process_video(raw, job_id, info["width"], info["duration"])
     _update(job_id, final_video_path=str(final),
-            _log=f"Processed videos: {final.name} for YouTube ({final.stat().st_size // 1024} KB), "
+            _log=f"Processed videos: {final.name} for YouTube, badge from {badge_start(info['duration'])}s "
+                 f"({final.stat().st_size // 1024} KB), "
                  f"{web.name} for the website ({web.stat().st_size // 1024} KB)")
 
     # 4. LLM metadata
