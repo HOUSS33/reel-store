@@ -19,5 +19,5 @@ RUN pip install -r requirements.txt
 COPY . .
 
 EXPOSE 8000
-# "::" listens on IPv4 and IPv6 so Railway's private network can reach it too.
-CMD ["sh", "-c", "uvicorn main:app --host :: --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# IPv4 bind: Railway healthchecks and public traffic arrive over IPv4.
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

@@ -154,7 +154,7 @@ The Dockerfile installs FFmpeg, DejaVu fonts and Deno. Keep `numReplicas` at 1, 
    | Variable | Value |
    |---|---|
    | `NEXT_PUBLIC_API_URL` | the automation public URL |
-   | `API_INTERNAL_URL` | `http://${{automation.RAILWAY_PRIVATE_DOMAIN}}:8000` (optional, faster server-side fetches) |
+   | `API_INTERNAL_URL` | `http://${{automation.RAILWAY_PRIVATE_DOMAIN}}:8000` (optional; falls back to the public URL if the private network is unreachable) |
    | `NEXT_PUBLIC_STORE_NAME` | your store name |
    | `NEXT_PUBLIC_CURRENCY` | `USD`, `MAD`, `EUR`... |
 

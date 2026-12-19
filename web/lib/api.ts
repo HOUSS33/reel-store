@@ -2,12 +2,6 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:800
 export const STORE_NAME = process.env.NEXT_PUBLIC_STORE_NAME || "Reel Store";
 export const CURRENCY = process.env.NEXT_PUBLIC_CURRENCY || "USD";
 
-/** Server components can use the private network URL on Railway. */
-function serverBase(): string {
-  const internal = typeof window === "undefined" ? process.env.API_INTERNAL_URL : "";
-  return (internal || API_URL).replace(/\/$/, "");
-}
-
 export type Product = {
   id: number;
   slug: string;
@@ -39,14 +33,24 @@ export function isRealYoutubeId(id?: string | null): id is string {
   return !!id && !id.startsWith("dryrun-");
 }
 
+async function fetchJson<T>(base: string, path: string): Promise<{ ok: boolean; data: T | null; status: number }> {
+  const res = await fetch(`${base.replace(/\/$/, "")}${path}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  return { ok: res.ok, data: res.ok ? ((await res.json()) as T) : null, status: res.status };
+}
+
+/** Server-side GET: tries the private network URL (Railway) first, then the public API URL. */
 async function serverGet<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${serverBase()}${path}`, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+  const bases = [process.env.API_INTERNAL_URL, API_URL].filter((b): b is string => !!b);
+  for (const base of bases) {
+    try {
+      const r = await fetchJson<T>(base, path);
+      if (r.ok) return r.data;
+      if (r.status === 404) return null;
+    } catch {
+      /* unreachable: try next base */
+    }
   }
+  return null;
 }
 
 export const getProducts = () => serverGet<Product[]>("/api/products");
