@@ -101,6 +101,8 @@ class Job(Base):
             "product": self.product.to_dict() if self.product else None,
             "thumb_url": self.product.image_url if self.product else None,
             "has_final_video": bool(self.final_video_path),
+            # Badged version that goes to YouTube (admin preview only)
+            "final_video_url": f"/processed/{self.id}_final.mp4" if self.final_video_path else None,
             "yt_title": self.yt_title,
             "yt_description": self.yt_description,
             "yt_tags": self.tags,

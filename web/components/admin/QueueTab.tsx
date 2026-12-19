@@ -296,8 +296,11 @@ function JobDetails({ job, onSaved }: { job: Job; onSaved: () => void }) {
             )}
           </div>
           <div className="flex gap-4">
-            {job.product?.video_url && (
-              <video src={mediaUrl(job.product.video_url)} controls muted playsInline className="aspect-[9/16] h-72 rounded-lg bg-black" />
+            {job.final_video_url && (
+              <div>
+                <label className="label">YouTube version</label>
+                <video src={mediaUrl(job.final_video_url)} controls muted playsInline className="aspect-[9/16] h-72 rounded-lg bg-black" />
+              </div>
             )}
             <div className="min-w-0 flex-1">
               <label className="label">Log</label>

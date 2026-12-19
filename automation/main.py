@@ -20,7 +20,7 @@ import youtube_client
 from config import settings
 from db import get_db, init_db, session_scope, utcnow
 from models import Job, JobStatus, Order, Product
-from pipeline import cleanup_job_files, enqueue_job
+from pipeline import _executor, backfill_web_videos, cleanup_job_files, enqueue_job
 from rules import find_next_slot, get_rules, parse_admin_datetime, preflight, save_rules
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -34,6 +34,7 @@ async def lifespan(_: FastAPI):
         get_rules(db)  # seeds DB from rules.json on first run
         stuck = db.query(Job).filter(Job.status == JobStatus.QUEUED_INGEST).all()
         stuck_ids = [j.id for j in stuck]
+    _executor.submit(backfill_web_videos)  # one-off: clean website videos for older jobs
     for jid in stuck_ids:  # resume ingests interrupted by a restart/redeploy
         enqueue_job(jid)
     if settings.ADMIN_TOKEN == "change-me":

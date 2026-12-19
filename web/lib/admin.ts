@@ -49,6 +49,7 @@ export type Job = {
   product: Product | null;
   thumb_url: string | null;
   has_final_video: boolean;
+  final_video_url: string | null;
   yt_title: string | null;
   yt_description: string | null;
   yt_tags: string[];

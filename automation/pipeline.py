@@ -222,26 +222,72 @@ def render_badge(text: str, video_w: int, out: Path) -> Path:
     return out
 
 
-def process_video(src: Path, job_id: int, width: int) -> Path:
+ENC_ARGS = [
+    "-map_metadata", "-1", "-map_chapters", "-1",
+    "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+]
+
+
+def web_video_path(job_id: int) -> Path:
+    return settings.PROCESSED_DIR / f"{job_id}_web.mp4"
+
+
+def process_video(src: Path, job_id: int, width: int) -> tuple[Path, Path]:
+    """One decode, two encodes: badged MP4 for YouTube, clean MP4 for the website."""
     badge = settings.DOWNLOADS_DIR / str(job_id) / "badge.png"
     render_badge(settings.BADGE_TEXT, width, badge)
-    out = settings.PROCESSED_DIR / f"{job_id}_final.mp4"
+    yt_out = settings.PROCESSED_DIR / f"{job_id}_final.mp4"
+    web_out = web_video_path(job_id)
     off = settings.BADGE_BOTTOM_OFFSET
     flt = (
-        f"[0:v][1:v]overlay=x=(main_w-overlay_w)/2:y=main_h-overlay_h-main_h*{off}:format=auto,"
-        f"format=yuv420p[v]"
+        "[0:v]split=2[base][clean];"
+        f"[base][1:v]overlay=x=(main_w-overlay_w)/2:y=main_h-overlay_h-main_h*{off}:format=auto,"
+        "format=yuv420p[yt];"
+        "[clean]format=yuv420p[web]"
     )
     _run([
         settings.FFMPEG_BIN, "-y", "-i", str(src), "-i", str(badge),
-        "-filter_complex", flt, "-map", "[v]", "-map", "0:a?",
-        "-map_metadata", "-1", "-map_chapters", "-1",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
-        str(out),
+        "-filter_complex", flt,
+        "-map", "[yt]", "-map", "0:a?", *ENC_ARGS, str(yt_out),
+        "-map", "[web]", "-map", "0:a?", *ENC_ARGS, str(web_out),
     ], "video processing")
-    if not out.exists() or out.stat().st_size == 0:
-        raise RuntimeError("FFmpeg produced an empty output file")
+    for out in (yt_out, web_out):
+        if not out.exists() or out.stat().st_size == 0:
+            raise RuntimeError(f"FFmpeg produced an empty output file: {out.name}")
+    return yt_out, web_out
+
+
+def make_web_video(src: Path, job_id: int) -> Path:
+    """Clean (no badge) website copy, used to backfill older jobs."""
+    out = web_video_path(job_id)
+    _run([
+        settings.FFMPEG_BIN, "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a?",
+        "-vf", "format=yuv420p", *ENC_ARGS, str(out),
+    ], "web video encode")
     return out
+
+
+def backfill_web_videos() -> None:
+    """Point products made before the clean-video change at a badge-free copy."""
+    with session_scope() as db:
+        rows = [(j.id, j.raw_video_path) for j in db.query(Job).all()
+                if j.product and j.product.video_url and j.product.video_url.endswith("_final.mp4")]
+    for job_id, raw in rows:
+        try:
+            web = web_video_path(job_id)
+            if not web.exists():
+                if not raw or not Path(raw).exists():
+                    continue
+                make_web_video(Path(raw), job_id)
+            with session_scope() as db:
+                job = db.get(Job, job_id)
+                if job and job.product:
+                    job.product.video_url = f"/processed/{web.name}"
+                    job.add_log("Website video switched to clean (no badge) copy")
+            log.info("backfilled clean web video for job %s", job_id)
+        except Exception as e:
+            log.warning("web video backfill failed for job %s: %s", job_id, e)
 
 
 def unique_slug(db, name: str) -> str:
@@ -278,9 +324,10 @@ def run_job(job_id: int) -> None:
     info = probe(raw)
     thumb = extract_thumbnail(raw, job_id, info["duration"])
     _update(job_id, thumb_path=str(thumb), _log="Thumbnail extracted")
-    final = process_video(raw, job_id, info["width"])
+    final, web = process_video(raw, job_id, info["width"])
     _update(job_id, final_video_path=str(final),
-            _log=f"Processed video: {final.name} ({final.stat().st_size // 1024} KB)")
+            _log=f"Processed videos: {final.name} for YouTube ({final.stat().st_size // 1024} KB), "
+                 f"{web.name} for the website ({web.stat().st_size // 1024} KB)")
 
     # 4. LLM metadata
     meta_out, provider = generate_metadata(meta, category_hint, price_hint, notes)
@@ -304,7 +351,7 @@ def run_job(job_id: int) -> None:
                 price=float(price_hint) if price_hint else meta_out["suggested_price"],
                 category=meta_out["category"],
                 image_url=f"/media/{thumb.name}",
-                video_url=f"/processed/{final.name}",
+                video_url=f"/processed/{web.name}",
                 is_active=True,
             )
             db.add(product)
@@ -313,7 +360,7 @@ def run_job(job_id: int) -> None:
             job.add_log(f"Product created: #{product.id} {product.slug}")
         else:
             product.image_url = f"/media/{thumb.name}"
-            product.video_url = f"/processed/{final.name}"
+            product.video_url = f"/processed/{web.name}"
         db.flush()
         db.refresh(job)
 
@@ -333,6 +380,6 @@ def run_job(job_id: int) -> None:
 def cleanup_job_files(job: Job, keep_product_media: bool) -> None:
     shutil.rmtree(settings.DOWNLOADS_DIR / str(job.id), ignore_errors=True)
     if not keep_product_media:
-        for p in (job.final_video_path, job.thumb_path):
+        for p in (job.final_video_path, job.thumb_path, str(web_video_path(job.id))):
             if p:
                 Path(p).unlink(missing_ok=True)
