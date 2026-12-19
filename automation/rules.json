@@ -1,0 +1,10 @@
+{
+  "timezone": "Africa/Casablanca",
+  "allowed_weekdays": [1, 2, 3, 4, 5],
+  "posting_windows": [[12, 14], [18, 21]],
+  "max_uploads_per_day": 3,
+  "min_gap_hours": 4,
+  "category_cooldown_hours": 24,
+  "require_approval": true,
+  "default_privacy": "private"
+}
