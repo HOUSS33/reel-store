@@ -2,6 +2,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import CartDrawer from "@/components/CartDrawer";
 import { company, POLICY_LINKS } from "@/lib/company";
+import { Logo } from "@/components/Logo";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,7 +14,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         <div className="mx-auto max-w-6xl px-5 py-10">
           <div className="flex flex-col gap-6 md:flex-row md:justify-between">
             <div className="max-w-sm">
-              <p className="text-sm font-semibold">{company.storeName}</p>
+              <Logo size={26} />
               <p className="mt-2 text-xs leading-relaxed text-ink-muted">
                 Questions? <a href={`mailto:${company.email}`} className="underline">{company.email}</a>
               </p>

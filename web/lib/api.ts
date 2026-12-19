@@ -1,5 +1,5 @@
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
-export const STORE_NAME = process.env.NEXT_PUBLIC_STORE_NAME || "Reel Store";
+export const STORE_NAME = process.env.NEXT_PUBLIC_STORE_NAME || "The Reel Store";
 export const CURRENCY = process.env.NEXT_PUBLIC_CURRENCY || "USD";
 
 export type Product = {

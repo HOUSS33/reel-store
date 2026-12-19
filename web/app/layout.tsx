@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@fontsource/space-grotesk/600.css";
 import "./globals.css";
 import { CartProvider } from "@/lib/cart";
 import { STORE_NAME } from "@/lib/api";

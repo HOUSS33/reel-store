@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminFetch, AuthError, getToken, setToken, type Health, type Rules } from "@/lib/admin";
 import { API_URL, STORE_NAME } from "@/lib/api";
 import QueueTab from "@/components/admin/QueueTab";
+import { LogoMark } from "@/components/Logo";
 import ProductsTab from "@/components/admin/ProductsTab";
 import OrdersTab from "@/components/admin/OrdersTab";
 import RulesTab from "@/components/admin/RulesTab";
@@ -66,7 +67,8 @@ export default function AdminPage() {
     return (
       <div className="grid min-h-screen place-items-center bg-paper px-5">
         <form onSubmit={login} className="card w-full max-w-sm p-7">
-          <h1 className="text-lg font-semibold tracking-tight">Admin</h1>
+          <LogoMark size={36} color="#111111" />
+          <h1 className="mt-4 text-lg font-semibold tracking-tight">Admin</h1>
           <p className="mt-1 text-sm text-ink-muted">Enter the ADMIN_TOKEN set on the backend.</p>
           <input
             type="password"
@@ -90,7 +92,7 @@ export default function AdminPage() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-5">
           <div className="flex items-center gap-6">
-            <span className="text-sm font-semibold">{STORE_NAME} / Admin</span>
+            <span className="flex items-center gap-2 text-sm font-semibold"><LogoMark size={22} color="#111111" /> Admin</span>
             <nav className="flex gap-1">
               {TABS.map((t) => (
                 <button

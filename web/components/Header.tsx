@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { STORE_NAME } from "@/lib/api";
+import { Logo } from "./Logo";
 import { useCart } from "@/lib/cart";
 
 export default function Header() {
@@ -9,11 +10,8 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-ink text-xs font-bold text-white">
-            {STORE_NAME.charAt(0)}
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight">{STORE_NAME}</span>
+        <Link href="/" aria-label={`${STORE_NAME} home`} className="flex items-center">
+          <Logo size={30} />
         </Link>
         <nav className="flex items-center gap-1">
           <Link href="/" className="rounded-md px-3 py-2 text-sm text-ink-muted hover:bg-paper hover:text-ink">
